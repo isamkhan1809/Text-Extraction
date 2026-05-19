@@ -1,0 +1,45 @@
+.zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 2.25rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  position: relative;
+  user-select: none;
+}
+
+.zone:hover {
+  border-color: var(--purple);
+  background: var(--purple-xs);
+}
+
+.dragging {
+  border-color: var(--purple) !important;
+  background: var(--purple-xs) !important;
+}
+
+.input {
+  display: none;
+}
+
+.icon {
+  font-size: 2.25rem;
+  margin-bottom: 0.6rem;
+}
+
+.label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.label strong {
+  color: var(--purple-l);
+}
+
+.types {
+  margin-top: 0.4rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}

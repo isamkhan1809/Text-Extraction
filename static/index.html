@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TextExtract — Training Data Builder</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d0d14;
+      --surface:  #13131f;
+      --card:     #1a1a2e;
+      --border:   #2a2a45;
+      --purple:   #8b5cf6;
+      --purple-d: #6d28d9;
+      --purple-l: #a78bfa;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --success:  #22c55e;
+      --error:    #ef4444;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--purple), var(--purple-d));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .logo-text { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.02em; }
+    .logo-text span { color: var(--purple-l); }
+    .header-badge {
+      margin-left: auto;
+      background: rgba(139,92,246,.15);
+      color: var(--purple-l);
+      border: 1px solid rgba(139,92,246,.3);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: .75rem;
+      font-weight: 600;
+    }
+
+    /* ── Layout ─────────────────────────────────────── */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2.5rem 2rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; padding: 1.5rem 1rem; }
+    }
+
+    /* ── Cards ───────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: .75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── Drop Zone ───────────────────────────────────── */
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    #drop-zone.drag-over {
+      border-color: var(--purple);
+      background: rgba(139,92,246,.07);
+    }
+    #drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: .75rem;
+      filter: grayscale(.4);
+    }
+    .drop-label { font-size: .95rem; color: var(--muted); }
+    .drop-label strong { color: var(--purple-l); }
+    .drop-types {
+      margin-top: .5rem;
+      font-size: .75rem;
+      color: var(--muted);
+    }
+
+    /* ── File List ───────────────────────────────────── */
+    #file-list { margin-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+    .file-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .5rem .75rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .85rem;
+    }
+    .file-item .file-ext {
+      background: rgba(139,92,246,.2);
+      color: var(--purple-l);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: .7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .file-item .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item .file-size { color: var(--muted); font-size: .75rem; }
+    .file-remove {
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 1rem; line-height: 1;
+      padding: 0 2px;
+      transition: color .15s;
+    }
+    .file-remove:hover { color: var(--error); }
+
+    /* ── URL Section ─────────────────────────────────── */
+    .url-label {
+      font-size: .8rem;
+      color: var(--muted);
+      margin: 1.25rem 0 .5rem;
+    }
+    #url-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: .65rem .9rem;
+      font-size: .85rem;
+      font-family: 'Courier New', monospace;
+      resize: vertical;
+      min-height: 96px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    #url-input::placeholder { color: var(--muted); }
+    #url-input:focus { border-color: var(--purple); }
+
+    /* ── Extract Button ──────────────────────────────── */
+    #extract-btn {
+      margin-top: 1.25rem;
+      width: 100%;
+      padding: .8rem 1.5rem;
+      background: linear-gradient(135deg, var(--purple), var(--purple-d));
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+    }
+    #extract-btn:hover:not(:disabled) { opacity: .9; }
+    #extract-btn:active:not(:disabled) { transform: scale(.99); }
+    #extract-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Spinner ─────────────────────────────────────── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2.5px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Right Panel ─────────────────────────────────── */
+    #results-panel { display: none; }
+
+    /* ── Stats Bar ───────────────────────────────────── */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: .75rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .75rem 1rem;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--purple-l);
+      line-height: 1;
+    }
+    .stat-label { font-size: .7rem; color: var(--muted); margin-top: .2rem; }
+
+    /* ── Download Button ─────────────────────────────── */
+    #download-btn {
+      width: 100%;
+      padding: .75rem 1.5rem;
+      background: rgba(34,197,94,.1);
+      color: var(--success);
+      border: 1px solid rgba(34,197,94,.35);
+      border-radius: 10px;
+      font-size: .9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      margin-bottom: 1.25rem;
+    }
+    #download-btn:hover { background: rgba(34,197,94,.18); }
+
+    /* ── Preview ─────────────────────────────────────── */
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: .75rem;
+    }
+    .preview-badge {
+      font-size: .7rem;
+      background: rgba(139,92,246,.15);
+      color: var(--purple-l);
+      border: 1px solid rgba(139,92,246,.25);
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+    #preview-list { display: flex; flex-direction: column; gap: .75rem; }
+    .chunk-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .chunk-meta {
+      display: flex; align-items: center; gap: .5rem;
+      margin-bottom: .5rem;
+    }
+    .chunk-type {
+      font-size: .65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .chunk-type.file {
+      background: rgba(139,92,246,.2);
+      color: var(--purple-l);
+    }
+    .chunk-type.url {
+      background: rgba(34,197,94,.15);
+      color: var(--success);
+    }
+    .chunk-source {
+      font-size: .75rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .chunk-text {
+      font-size: .8rem;
+      color: #cbd5e1;
+      line-height: 1.6;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* ── Errors ──────────────────────────────────────── */
+    #error-panel {
+      margin-top: 1rem;
+      background: rgba(239,68,68,.08);
+      border: 1px solid rgba(239,68,68,.25);
+      border-radius: 10px;
+      padding: 1rem;
+      display: none;
+    }
+    #error-panel .error-title {
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--error);
+      margin-bottom: .5rem;
+    }
+    #error-list { list-style: none; }
+    #error-list li {
+      font-size: .78rem;
+      color: #fca5a5;
+      padding: .2rem 0;
+      border-bottom: 1px solid rgba(239,68,68,.1);
+    }
+    #error-list li:last-child { border-bottom: none; }
+
+    /* ── Empty State ─────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: .4; }
+    .empty-state p { font-size: .9rem; }
+
+    /* ── Footer ──────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: .75rem;
+      border-top: 1px solid var(--border);
+      margin-top: 2rem;
+    }
+
+    /* ── Toast ───────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem; right: 1.5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .75rem 1.25rem;
+      font-size: .85rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all .3s;
+      z-index: 999;
+      max-width: 340px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: rgba(34,197,94,.4); color: var(--success); }
+    #toast.error   { border-color: rgba(239,68,68,.4);  color: var(--error);   }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">⚡</div>
+  <div class="logo-text">Text<span>Extract</span></div>
+  <div class="header-badge">ML Training Data Builder</div>
+</header>
+
+<main>
+  <!-- ── Left Panel ── -->
+  <div>
+    <div class="card">
+      <div class="card-title">📁 Upload Files</div>
+
+      <div id="drop-zone">
+        <input type="file" id="file-input" multiple
+          accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.html,.htm" />
+        <div class="drop-icon">📂</div>
+        <div class="drop-label">
+          <strong>Click to browse</strong> or drag &amp; drop files here
+        </div>
+        <div class="drop-types">PDF · DOCX · PPTX · XLSX · TXT · MD · HTML</div>
+      </div>
+
+      <div id="file-list"></div>
+
+      <div class="url-label">🌐 Web URLs — one per line</div>
+      <textarea id="url-input" placeholder="https://example.com/docs&#10;https://another-site.com/page"></textarea>
+
+      <button id="extract-btn" onclick="runExtract()">
+        <div class="spinner" id="spinner"></div>
+        <span id="btn-label">⚡ Extract Text</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Right Panel ── -->
+  <div>
+    <!-- Empty state before first run -->
+    <div class="card" id="empty-panel">
+      <div class="empty-state">
+        <div class="empty-icon">🧠</div>
+        <p>Upload files or paste URLs, then click<br><strong>Extract Text</strong> to build your dataset.</p>
+      </div>
+    </div>
+
+    <!-- Results panel -->
+    <div id="results-panel">
+      <div class="card">
+        <div class="card-title">📊 Extraction Results</div>
+        <div class="stats-bar">
+          <div class="stat-box">
+            <div class="stat-value" id="stat-chunks">0</div>
+            <div class="stat-label">Text Chunks</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="stat-sources">0</div>
+            <div class="stat-label">Sources</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="stat-errors">0</div>
+            <div class="stat-label">Errors</div>
+          </div>
+        </div>
+
+        <button id="download-btn" onclick="downloadJSON()">
+          ⬇️ Download training_data.json
+        </button>
+
+        <div class="preview-header">
+          <div class="card-title" style="margin:0">🔍 Preview (first 5 chunks)</div>
+          <div class="preview-badge" id="preview-badge">0 chunks</div>
+        </div>
+        <div id="preview-list"></div>
+
+        <div id="error-panel">
+          <div class="error-title">⚠️ Errors encountered</div>
+          <ul id="error-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>TextExtract · Pure text extraction for ML training datasets · Headers, footers &amp; images stripped</footer>
+
+<div id="toast"></div>
+
+<script>
+  let currentJobId = null;
+  const selectedFiles = new Map(); // filename → File
+
+  // ── File handling ─────────────────────────────────────
+  const dropZone  = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const fileList  = document.getElementById('file-list');
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    addFiles([...e.dataTransfer.files]);
+  });
+  fileInput.addEventListener('change', () => addFiles([...fileInput.files]));
+
+  function addFiles(files) {
+    files.forEach(f => selectedFiles.set(f.name, f));
+    renderFileList();
+  }
+
+  function removeFile(name) {
+    selectedFiles.delete(name);
+    renderFileList();
+  }
+
+  function renderFileList() {
+    fileList.innerHTML = '';
+    selectedFiles.forEach((file, name) => {
+      const ext = name.split('.').pop().toUpperCase();
+      const size = formatSize(file.size);
+      const el = document.createElement('div');
+      el.className = 'file-item';
+      el.innerHTML = `
+        <span class="file-ext">${ext}</span>
+        <span class="file-name" title="${name}">${name}</span>
+        <span class="file-size">${size}</span>
+        <button class="file-remove" onclick="removeFile('${name.replace(/'/g,"\\'")}')">✕</button>
+      `;
+      fileList.appendChild(el);
+    });
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  // ── Extract ───────────────────────────────────────────
+  async function runExtract() {
+    const urls = document.getElementById('url-input').value.trim();
+    if (selectedFiles.size === 0 && !urls) {
+      showToast('Add at least one file or URL.', 'error');
+      return;
+    }
+
+    setLoading(true);
+
+    const form = new FormData();
+    selectedFiles.forEach(f => form.append('files', f));
+    form.append('urls', urls);
+
+    try {
+      const res = await fetch('/extract', { method: 'POST', body: form });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const data = await res.json();
+      currentJobId = data.job_id;
+      renderResults(data);
+      showToast(`Extracted ${data.total_chunks} chunks!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderResults(data) {
+    document.getElementById('empty-panel').style.display = 'none';
+    document.getElementById('results-panel').style.display = 'block';
+
+    document.getElementById('stat-chunks').textContent  = data.total_chunks;
+    document.getElementById('stat-sources').textContent = data.total_sources;
+    document.getElementById('stat-errors').textContent  = data.errors.length;
+    document.getElementById('preview-badge').textContent = `${data.total_chunks} chunks`;
+
+    // Preview
+    const list = document.getElementById('preview-list');
+    list.innerHTML = '';
+    (data.preview || []).forEach(chunk => {
+      const el = document.createElement('div');
+      el.className = 'chunk-card';
+      el.innerHTML = `
+        <div class="chunk-meta">
+          <span class="chunk-type ${chunk.type}">${chunk.type}</span>
+          <span class="chunk-source">${chunk.source}</span>
+        </div>
+        <div class="chunk-text">${escapeHtml(chunk.text)}</div>
+      `;
+      list.appendChild(el);
+    });
+
+    // Errors
+    const errPanel = document.getElementById('error-panel');
+    const errList  = document.getElementById('error-list');
+    if (data.errors.length > 0) {
+      errPanel.style.display = 'block';
+      errList.innerHTML = data.errors
+        .map(e => `<li>${escapeHtml(e)}</li>`).join('');
+    } else {
+      errPanel.style.display = 'none';
+    }
+  }
+
+  // ── Download ──────────────────────────────────────────
+  function downloadJSON() {
+    if (!currentJobId) return;
+    const a = document.createElement('a');
+    a.href = `/download/${currentJobId}`;
+    a.download = 'training_data.json';
+    a.click();
+  }
+
+  // ── UI helpers ────────────────────────────────────────
+  function setLoading(on) {
+    const btn     = document.getElementById('extract-btn');
+    const spinner = document.getElementById('spinner');
+    const label   = document.getElementById('btn-label');
+    btn.disabled        = on;
+    spinner.style.display = on ? 'block' : 'none';
+    label.textContent   = on ? 'Extracting…' : '⚡ Extract Text';
+  }
+
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `show ${type}`;
+    setTimeout(() => { t.className = ''; }, 3500);
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>

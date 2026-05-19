@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-multipart
+beautifulsoup4
+requests
+langchain-text-splitters
+python-docx
+pdfplumber
+python-pptx
+openpyxl
+pytesseract
+pdf2image
+pillow
